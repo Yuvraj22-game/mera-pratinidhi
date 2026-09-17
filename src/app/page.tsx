@@ -1,69 +1,412 @@
-import Image from "next/image";
+"use client";
+
+import { useState } from "react";
+import Link from "next/link";
+
+type RepresentativeData = {
+  councillor_id: string | null;
+  ward_number: number | null;
+  mla_id: string;
+  mp_id: string;
+  ward_name: string | null;
+
+  zone_id: string | null;
+  zone_name: string | null;
+  zone_office_id: string | null;
+  zone_office_name: string | null;
+  zone_office_website: string | null;
+
+  assembly_number: number;
+  assembly_name: string;
+
+  parliamentary_number: number;
+  parliamentary_name: string;
+
+  councillor_name: string | null;
+  councillor_party: string | null;
+
+  mla_name: string;
+  mla_party: string;
+
+  mp_name: string;
+  mp_party: string;
+};
+
+type RepresentativeCardProps = {
+  id: string;
+  level: string;
+  role: string;
+  name: string;
+  party: string | null;
+  constituency: string;
+};
+
+type LocationSource = "gps" | "search" | null;
+
+const TEST_LAT = 28.6445576324551;
+const TEST_LON = 77.2086283809803;
 
 export default function Home() {
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const [result, setResult] = useState<RepresentativeData | null>(null);
+  const [locationDetected, setLocationDetected] = useState(false);
+  const [locationSource, setLocationSource] = useState<LocationSource>(null);
+  const [searchedLocation, setSearchedLocation] = useState("");
+  const [showDelhiTest, setShowDelhiTest] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [searchLoading, setSearchLoading] = useState(false);
+  const [searchError, setSearchError] = useState("");
+
+  async function fetchRepresentatives(lat: number, lon: number) {
+    setLoading(true);
+    setError("");
+    setResult(null);
+
+    try {
+      const response = await fetch(
+        `/api/representatives?lat=${lat}&lon=${lon}`
+      );
+
+      const data = await response.json();
+
+      if (!response.ok || !data?.found) {
+        setShowDelhiTest(true);
+        setLocationDetected(false);
+
+        setError(
+          data.message ||
+            "We couldn't find a supported constituency for this location."
+        );
+
+        return;
+      }
+
+      if (!data.data || typeof data.data !== "object") {
+        setError("We received an invalid representative response. Please try again.");
+        setShowDelhiTest(false);
+        setLocationDetected(false);
+        return;
+      }
+
+      setShowDelhiTest(false);
+      setResult(data.data);
+    } catch (err) {
+      console.error(err);
+
+      setError("We could not connect to the representative service. Please try again.");
+      setShowDelhiTest(false);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  function findMyLocation() {
+    setError("");
+    setResult(null);
+    setShowDelhiTest(false);
+    setLocationSource(null);
+    setSearchedLocation("");
+
+    if (!navigator.geolocation) {
+      setError("Geolocation is not supported by this browser.");
+      return;
+    }
+
+    setLoading(true);
+
+    navigator.geolocation.getCurrentPosition(
+      async (position) => {
+        setLocationDetected(true);
+        setLocationSource("gps");
+
+        await fetchRepresentatives(
+          position.coords.latitude,
+          position.coords.longitude
+        );
+      },
+      (geoError) => {
+        setLoading(false);
+        setLocationDetected(false);
+
+        switch (geoError.code) {
+          case geoError.PERMISSION_DENIED:
+            setError("Location permission was denied.");
+            break;
+
+          case geoError.POSITION_UNAVAILABLE:
+            setError("Your location could not be determined.");
+            break;
+
+          case geoError.TIMEOUT:
+            setError("Location request timed out.");
+            break;
+
+          default:
+            setError("Unable to get your location.");
+        }
+      },
+      {
+        enableHighAccuracy: true,
+        timeout: 10000,
+        maximumAge: 60000,
+      }
+    );
+  }
+
+  function tryDelhiLocation() {
+    setLocationDetected(true);
+    setLocationSource("gps");
+    setSearchedLocation("");
+    setError("");
+    fetchRepresentatives(TEST_LAT, TEST_LON);
+  }
+
+  async function searchLocation(query: string) {
+    const trimmedQuery = query.trim();
+
+    if (!trimmedQuery) {
+      setSearchError("Enter an address, locality or PIN code to search.");
+      return;
+    }
+
+    setSearchLoading(true);
+    setSearchError("");
+    setError("");
+    setResult(null);
+    setShowDelhiTest(false);
+    setLocationDetected(false);
+    setLocationSource(null);
+    setSearchedLocation("");
+
+    try {
+      const params = new URLSearchParams({ q: trimmedQuery });
+      const response = await fetch(`/api/geocode?${params.toString()}`);
+      const data = await response.json();
+
+      if (!response.ok) {
+        setSearchError(
+          data.error ||
+            "Location search is temporarily unavailable. Please try again."
+        );
+        return;
+      }
+
+      if (!data.found || !data.results?.length) {
+        setSearchError(
+          "We couldn't find that location. Try a more specific address, locality or PIN code."
+        );
+        return;
+      }
+
+      const firstResult = data.results[0];
+      setLocationDetected(true);
+      setLocationSource("search");
+      setSearchedLocation(firstResult.display_name || trimmedQuery);
+      await fetchRepresentatives(firstResult.lat, firstResult.lon);
+    } catch (err) {
+      console.error(err);
+      setSearchError("Location search is temporarily unavailable. Please try again.");
+    } finally {
+      setSearchLoading(false);
+    }
+  }
+
+  function clearSearch() {
+    setSearchQuery("");
+    setSearchError("");
+  }
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
+    <main className="site-shell">
+      <div className="page-wrap">
+        <header className="site-header">
+          <Link href="/" className="brand-mark">Mera Pratinidhi</Link>
+          <span className="header-note">Civic information, made clear</span>
+        </header>
+
+        <section className="intro-panel" aria-labelledby="page-title">
+          <div className="eyebrow">DELHI REPRESENTATIVE FINDER</div>
+          <h1 id="page-title">Know Your Representatives</h1>
+          <p>Find the public representatives serving your neighbourhood, assembly, and parliamentary constituency.</p>
+        </section>
+
+        <section className="location-panel" aria-labelledby="location-title">
+          <div className={`location-mark ${locationDetected ? "is-detected" : ""}`} aria-hidden="true">+</div>
+          <div className="location-copy">
+            <h2 id="location-title">
+              {locationDetected ? "Location detected" : "Start with your location"}
+            </h2>
+            <p>
+              {searchedLocation
+                ? searchedLocation
+                : locationDetected
+                  ? "We found the representatives for your area."
+                : "Your location is used only to find the right constituencies."}
+            </p>
+          </div>
+          <span className="privacy-note">Private by design</span>
+        </section>
+
+        <button
+          onClick={findMyLocation}
+          disabled={loading}
+          className="primary-button"
+        >
+          <span className="button-icon" aria-hidden="true">+</span>
+          {loading ? "Finding your representatives..." : "Use my location"}
+        </button>
+
+        <div className="search-divider" aria-hidden="true">
+          <span>OR</span>
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
+
+        <section className="search-panel" aria-labelledby="search-title">
+          <div className="search-panel-heading">
+            <div>
+              <div className="eyebrow">SEARCH BY ADDRESS</div>
+              <h2 id="search-title">Search your location</h2>
+            </div>
+            <span className="search-note">Address lookup coming soon</span>
+          </div>
+          <form
+            className="search-form"
+            onSubmit={(event) => {
+              event.preventDefault();
+              searchLocation(searchQuery);
+            }}
           >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
+            <label className="sr-only" htmlFor="location-search">Search your address, locality or PIN code</label>
+            <div className="search-input-wrap">
+              <input
+                id="location-search"
+                type="search"
+                value={searchQuery}
+                onChange={(event) => {
+                  setSearchQuery(event.target.value);
+                  if (searchError) setSearchError("");
+                }}
+                placeholder="Enter address, locality or PIN code"
+                autoComplete="street-address"
+                disabled={searchLoading}
+              />
+              {searchQuery && (
+                <button type="button" className="clear-search" onClick={clearSearch} aria-label="Clear location search">
+                  ×
+                </button>
+              )}
+            </div>
+            <button type="submit" className="search-button" disabled={searchLoading}>
+              {searchLoading ? "Searching..." : "Search"}
+            </button>
+          </form>
+          {searchError && <p className="search-message" role="status">{searchError}</p>}
+        </section>
+
+        {showDelhiTest && (
+          <div className="unsupported-panel" role="status">
+            <strong>Delhi is currently supported.</strong>
+            <span>We could not match your location to a Delhi constituency.</span>
+            <button onClick={tryDelhiLocation} disabled={loading} className="test-button">
+              Test with a Delhi location
+            </button>
+          </div>
+        )}
+
+        {error && !showDelhiTest && <div className="error-message" role="alert">{error}</div>}
+
+        {result && (
+          <section className="results" aria-labelledby="results-title">
+            <div className="matched-location">
+              <div className="matched-location-heading">
+                <div className="eyebrow">LOCATION MATCHED</div>
+                <span className="detected-pill">
+                  {locationSource === "search" ? "Search location" : "Current location"}
+                </span>
+              </div>
+              <p>{searchedLocation || "Current location"}</p>
+            </div>
+
+            <div className="results-heading">
+              <div>
+                <div className="eyebrow">YOUR REPRESENTATIVES</div>
+                <h2 id="results-title">Your Representatives</h2>
+              </div>
+            </div>
+
+            {result.councillor_id && result.councillor_name && (
+              <RepresentativeCard
+                id={result.councillor_id}
+                level="LOCAL"
+                role="Councillor"
+                name={result.councillor_name}
+                party={result.councillor_party}
+                constituency={`Ward ${result.ward_number} · ${result.ward_name}`}
+              />
+            )}
+
+            <RepresentativeCard
+              id={result.mla_id}
+              level="STATE"
+              role="MLA"
+              name={result.mla_name}
+              party={result.mla_party}
+              constituency={`AC ${result.assembly_number} · ${result.assembly_name}`}
             />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
-    </div>
+
+            <RepresentativeCard
+              id={result.mp_id}
+              level="NATIONAL"
+              role="MP"
+              name={result.mp_name}
+              party={result.mp_party}
+              constituency={`PC ${result.parliamentary_number} · ${result.parliamentary_name}`}
+            />
+
+            {(result.zone_name || result.zone_office_name) && (
+              <section className="zone-context" aria-labelledby="zone-title">
+                <div className="eyebrow">MCD ZONE</div>
+                <h3 id="zone-title">{result.zone_name || result.zone_office_name}</h3>
+                <p>Municipal Corporation of Delhi</p>
+                {result.zone_office_website && (
+                  <a
+                    href={result.zone_office_website}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    Visit zone office website <span aria-hidden="true">↗</span>
+                  </a>
+                )}
+              </section>
+            )}
+          </section>
+        )}
+        <footer className="site-footer">Information for public use · Mera Pratinidhi</footer>
+      </div>
+    </main>
+  );
+}
+
+function RepresentativeCard({
+  id,
+  level,
+  role,
+  name,
+  party,
+  constituency,
+}: RepresentativeCardProps) {
+  const detailsUrl = `/representative/${encodeURIComponent(id)}`;
+
+  return (
+    <article className="representative-card">
+      <div className="card-topline">
+        <span className="level-label">{level}</span>
+        <span className="role-label">{role}</span>
+      </div>
+      <h3>{name}</h3>
+      <p className="constituency">{constituency}</p>
+      <span className="party-chip">{party}</span>
+      <Link href={detailsUrl} className="details-link">View profile <span aria-hidden="true">→</span></Link>
+    </article>
   );
 }
