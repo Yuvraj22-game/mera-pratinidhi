@@ -18,6 +18,14 @@ type Representative = {
   contact_source_id: string | null;
 };
 
+type Source = {
+  id: string;
+  name: string | null;
+  url: string | null;
+  source_type: string | null;
+  notes: string | null;
+};
+
 type ProfileDetails = Representative & {
   ward_number: number | null;
   ward_name: string | null;
@@ -29,6 +37,8 @@ type ProfileDetails = Representative & {
 
 type Filter = "all" | "Councillor" | "MLA" | "MP";
 type MissingFilter = "none" | "phone" | "email";
+
+type SourceMap = Record<string, Source>;
 
 const emptyStats = {
   total: 0,
@@ -51,6 +61,7 @@ export default function AdminDashboardPage() {
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [representatives, setRepresentatives] = useState<Representative[]>([]);
+  const [sources, setSources] = useState<SourceMap>({});
   const [selected, setSelected] = useState<ProfileDetails | null>(null);
   const [search, setSearch] = useState("");
   const [typeFilter, setTypeFilter] = useState<Filter>("all");
@@ -92,6 +103,12 @@ export default function AdminDashboardPage() {
       } else {
         setEmail(user.email || "");
         setRepresentatives((data || []) as Representative[]);
+
+        const { data: sourceData } = await supabase
+          .from("sources")
+          .select("id, name, url, source_type, notes");
+        const sourceEntries = (sourceData || []).map((source) => [source.id, source as Source] as const);
+        setSources(Object.fromEntries(sourceEntries));
       }
       setLoading(false);
     }
@@ -125,6 +142,10 @@ export default function AdminDashboardPage() {
       return matchesSearch && matchesType && matchesMissing;
     });
   }, [representatives, search, typeFilter, missingFilter]);
+
+  const needsAttention = useMemo(() => representatives.filter((representative) => {
+    return !representative.phone || !representative.email || !representative.official_website;
+  }), [representatives]);
 
   async function openRepresentative(representative: Representative) {
     setError("");
@@ -207,6 +228,11 @@ export default function AdminDashboardPage() {
         </section>
 
         <section className="admin-section">
+          <div className="admin-section-heading"><div><div className="admin-kicker">FOLLOW UP</div><h2>Needs attention</h2></div><span className="admin-count">{needsAttention.length} records</span></div>
+          {needsAttention.length ? <div className="attention-list">{needsAttention.map((representative) => <button className="attention-row" key={representative.id} onClick={() => openRepresentative(representative)}><span><strong>{representative.name}</strong><small>{representative.representative_type} · {representative.party || "Party not available"}</small></span><span className="attention-fields">{missingFields(representative).join(" · ")}</span><small>{formatDate(representative.last_verified_at)}</small></button>)}</div> : <div className="admin-empty">All tracked contact fields are complete.</div>}
+        </section>
+
+        <section className="admin-section">
           <div className="admin-section-heading"><div><div className="admin-kicker">REPRESENTATIVES</div><h2>Records</h2></div><span className="admin-count">{filteredRepresentatives.length} shown</span></div>
           <div className="admin-filters">
             <label className="admin-search"><span className="sr-only">Search representatives</span><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search by name, party or email" /></label>
@@ -221,7 +247,7 @@ export default function AdminDashboardPage() {
           </div>
         </section>
 
-        {selected && <EditPanel representative={selected} saving={saving} onSave={saveRepresentative} onClose={() => setSelected(null)} />}
+        {selected && <EditPanel representative={selected} sources={sources} saving={saving} onSave={saveRepresentative} onClose={() => setSelected(null)} />}
       </div>
     </main>
   );
@@ -230,17 +256,24 @@ export default function AdminDashboardPage() {
 function Stat({ label, value }: { label: string; value: number }) { return <div className="admin-stat"><span>{label}</span><strong>{value}</strong></div>; }
 function Health({ label, value }: { label: string; value: number }) { return <div><span>{label}</span><strong>{value}</strong></div>; }
 
-function EditPanel({ representative, saving, onSave, onClose }: { representative: ProfileDetails; saving: boolean; onSave: (event: FormEvent<HTMLFormElement>) => void; onClose: () => void; }) {
+function EditPanel({ representative, sources, saving, onSave, onClose }: { representative: ProfileDetails; sources: SourceMap; saving: boolean; onSave: (event: FormEvent<HTMLFormElement>) => void; onClose: () => void; }) {
   return <div className="admin-edit-overlay" role="dialog" aria-modal="true" aria-labelledby="edit-title"><div className="admin-edit-panel"><div className="admin-edit-header"><div><div className="admin-kicker">EDIT RECORD</div><h2 id="edit-title">{representative.name}</h2></div><button className="admin-close" onClick={onClose} aria-label="Close edit view">×</button></div><form className="admin-edit-form" onSubmit={onSave}>
-    <div className="admin-readonly-grid"><ReadOnly label="Type" value={representative.representative_type} /><ReadOnly label="Party" value={representative.party} /><ReadOnly label="Last verified" value={representative.last_verified_at ? new Date(representative.last_verified_at).toLocaleString("en-IN") : null} /><ReadOnly label="Source ID" value={representative.source_id} /><ReadOnly label="Contact source ID" value={representative.contact_source_id} /></div>
+    <AdminGroup label="IDENTITY"><div className="admin-readonly-grid"><ReadOnly label="ID" value={representative.id} /><ReadOnly label="Name" value={representative.name} /><ReadOnly label="Type" value={representative.representative_type} /><ReadOnly label="Party" value={representative.party} /></div></AdminGroup>
+    <AdminGroup label="CONTACT"><div className="admin-edit-grid"><AdminInput label="Phone" name="phone" defaultValue={representative.phone} type="tel" /><AdminInput label="Email" name="email" defaultValue={representative.email} type="email" /></div></AdminGroup>
+    <AdminGroup label="PUBLIC PROFILE"><div className="admin-edit-grid"><AdminInput label="Photo URL" name="photo_url" defaultValue={representative.photo_url} type="url" /><AdminInput label="Official website" name="official_website" defaultValue={representative.official_website} type="url" /></div></AdminGroup>
+    <AdminGroup label="DATA PROVENANCE"><div className="admin-readonly-grid"><SourceInfo label="Identity source" sourceId={representative.source_id} sources={sources} /><SourceInfo label="Contact source" sourceId={representative.contact_source_id} sources={sources} /><ReadOnly label="Last verified" value={formatDateTime(representative.last_verified_at)} /></div></AdminGroup>
     <div className="admin-context"><div className="admin-kicker">CONSTITUENCY CONTEXT</div><p>{formatContext(representative)}</p></div>
-    <AdminInput label="Phone" name="phone" defaultValue={representative.phone} type="tel" /><AdminInput label="Email" name="email" defaultValue={representative.email} type="email" /><AdminInput label="Photo URL" name="photo_url" defaultValue={representative.photo_url} type="url" /><AdminInput label="Official website" name="official_website" defaultValue={representative.official_website} type="url" />
     <div className="admin-edit-actions"><button type="button" className="admin-secondary-button" onClick={onClose}>Cancel</button><button type="submit" className="admin-primary-button" disabled={saving}>{saving ? "Saving..." : "Save changes"}</button></div>
   </form></div></div>;
 }
 
 function ReadOnly({ label, value }: { label: string; value: string | null | undefined }) { return <div><span>{label}</span><strong>{value || "Not available"}</strong></div>; }
 function AdminInput({ label, name, defaultValue, type }: { label: string; name: string; defaultValue: string | null; type: string }) { return <div className="admin-field"><label htmlFor={`edit-${name}`}>{label}</label><input id={`edit-${name}`} name={name} type={type} defaultValue={defaultValue || ""} /></div>; }
+function AdminGroup({ label, children }: { label: string; children: React.ReactNode }) { return <section className="admin-edit-group"><div className="admin-kicker">{label}</div>{children}</section>; }
+function SourceInfo({ label, sourceId, sources }: { label: string; sourceId: string | null; sources: SourceMap }) { const source = sourceId ? sources[sourceId] : null; return <div className="source-info"><span>{label}</span>{source ? <><strong>{source.name || "Unnamed source"}</strong>{source.source_type && <small>{source.source_type}</small>}{source.url && <a href={source.url} target="_blank" rel="noopener noreferrer">Open source ↗</a>}{source.notes && <small>{source.notes}</small>}</> : <strong>Not specified</strong>}</div>; }
+function missingFields(representative: Representative) { return [!representative.phone && "Phone", !representative.email && "Email", !representative.official_website && "Website"].filter(Boolean) as string[]; }
+function formatDate(value: string | null) { return value ? new Date(value).toLocaleDateString("en-IN") : "Not verified"; }
+function formatDateTime(value: string | null) { return value ? new Date(value).toLocaleString("en-IN") : "Not verified"; }
 function formatContext(representative: ProfileDetails) {
   const context = [
     representative.ward_name && `Ward ${representative.ward_number ?? ""} · ${representative.ward_name}`,
