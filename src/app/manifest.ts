@@ -11,11 +11,28 @@ export default function manifest(): MetadataRoute.Manifest {
     theme_color: "#075985",
     orientation: "portrait-primary",
     icons: [
+      { src: "/icons/mera-pratinidhi-72.png", sizes: "72x72", type: "image/png", purpose: "any" },
+      { src: "/icons/mera-pratinidhi-96.png", sizes: "96x96", type: "image/png", purpose: "any" },
+      { src: "/icons/mera-pratinidhi-128.png", sizes: "128x128", type: "image/png", purpose: "any" },
+      { src: "/icons/mera-pratinidhi-144.png", sizes: "144x144", type: "image/png", purpose: "any" },
+      { src: "/icons/mera-pratinidhi-152.png", sizes: "152x152", type: "image/png", purpose: "any" },
       {
         src: "/icons/mera-pratinidhi-192.png",
         sizes: "192x192",
         type: "image/png",
         purpose: "maskable",
+      },
+      {
+        src: "/icons/mera-pratinidhi-256.png",
+        sizes: "256x256",
+        type: "image/png",
+        purpose: "any",
+      },
+      {
+        src: "/icons/mera-pratinidhi-384.png",
+        sizes: "384x384",
+        type: "image/png",
+        purpose: "any",
       },
       {
         src: "/icons/mera-pratinidhi-512.png",
