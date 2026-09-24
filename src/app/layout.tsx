@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 
@@ -15,6 +15,27 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   title: "Mera Pratinidhi | Know Your Representatives",
   description: "Find the public representatives serving your area in Delhi.",
+  applicationName: "Mera Pratinidhi",
+  manifest: "/manifest.webmanifest",
+  appleWebApp: {
+    capable: true,
+    title: "Mera Pratinidhi",
+    statusBarStyle: "default",
+  },
+  icons: {
+    icon: [
+      { url: "/icons/mera-pratinidhi-192.png", sizes: "192x192", type: "image/png" },
+      { url: "/icons/mera-pratinidhi-512.png", sizes: "512x512", type: "image/png" },
+    ],
+    apple: [{ url: "/icons/apple-touch-icon.png", sizes: "180x180", type: "image/png" }],
+  },
+};
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+  themeColor: "#075985",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
