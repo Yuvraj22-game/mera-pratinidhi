@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import RepresentativePhoto from "@/app/components/RepresentativePhoto";
 
 type RepresentativeData = {
   councillor_id: string | null;
@@ -24,12 +25,15 @@ type RepresentativeData = {
 
   councillor_name: string | null;
   councillor_party: string | null;
+  councillor_photo_url?: string | null;
 
   mla_name: string;
   mla_party: string;
+  mla_photo_url?: string | null;
 
   mp_name: string;
   mp_party: string;
+  mp_photo_url?: string | null;
 };
 
 type RepresentativeCardProps = {
@@ -39,6 +43,7 @@ type RepresentativeCardProps = {
   name: string;
   party: string | null;
   constituency: string;
+  photoUrl?: string | null;
 };
 
 type LocationSource = "gps" | "search" | null;
@@ -355,6 +360,7 @@ export default function Home() {
                 name={result.councillor_name}
                 party={result.councillor_party}
                 constituency={`Ward ${result.ward_number} · ${result.ward_name}`}
+                photoUrl={result.councillor_photo_url}
               />
             )}
 
@@ -365,6 +371,7 @@ export default function Home() {
               name={result.mla_name}
               party={result.mla_party}
               constituency={`AC ${result.assembly_number} · ${result.assembly_name}`}
+              photoUrl={result.mla_photo_url}
             />
 
             <RepresentativeCard
@@ -374,6 +381,7 @@ export default function Home() {
               name={result.mp_name}
               party={result.mp_party}
               constituency={`PC ${result.parliamentary_number} · ${result.parliamentary_name}`}
+              photoUrl={result.mp_photo_url}
             />
 
             {(result.zone_name || result.zone_office_name) && (
@@ -410,11 +418,13 @@ function RepresentativeCard({
   name,
   party,
   constituency,
+  photoUrl,
 }: RepresentativeCardProps) {
   const detailsUrl = `/representative/${encodeURIComponent(id)}`;
 
   return (
     <article className="representative-card">
+      <RepresentativePhoto name={name} photoUrl={photoUrl} className="representative-card-photo" />
       <div className="card-topline">
         <span className="level-label">{level}</span>
         <span className="role-label">{role}</span>

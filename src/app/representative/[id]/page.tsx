@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { supabase } from "@/lib/supabase";
+import RepresentativePhoto from "@/app/components/RepresentativePhoto";
 
 type Representative = {
   id: string;
@@ -95,13 +96,6 @@ export default async function RepresentativePage({
 
   const roleLabel = ROLE_LABELS[representative.representative_type] || "REPRESENTATIVE";
   const verifiedDate = formatVerifiedDate(representative.last_verified_at);
-  const initials = representative.name
-    .split(" ")
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0])
-    .join("")
-    .toUpperCase();
   const isCouncillor = representative.representative_type === "Councillor";
   const isMla = representative.representative_type === "MLA";
   const isMp = representative.representative_type === "MP";
@@ -116,15 +110,7 @@ export default async function RepresentativePage({
         <Link href="/" className="back-link">← Back to your representatives</Link>
 
         <section className="detail-hero" aria-labelledby="representative-name">
-          {representative.photo_url ? (
-            <img
-              className="representative-photo"
-              src={representative.photo_url}
-              alt={`${representative.name} representative portrait`}
-            />
-          ) : (
-            <div className="representative-avatar" aria-hidden="true">{initials || "MP"}</div>
-          )}
+          <RepresentativePhoto name={representative.name} photoUrl={representative.photo_url} />
           <div className="detail-heading">
             <div className="eyebrow">{roleLabel}</div>
             <h1 id="representative-name">{representative.name}</h1>
