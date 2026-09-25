@@ -228,7 +228,7 @@ export default function Home() {
         <section className="intro-panel" aria-labelledby="page-title">
           <div className="eyebrow">DELHI REPRESENTATIVE FINDER</div>
           <h1 id="page-title">Know Your Representatives</h1>
-          <p>Find the public representatives serving your neighbourhood, assembly, and parliamentary constituency.</p>
+          <p>Mera Pratinidhi helps you find the representatives for your location, from local civic leadership to your state and Parliament.</p>
         </section>
 
         <section className="location-panel" aria-labelledby="location-title">
@@ -242,7 +242,7 @@ export default function Home() {
                 ? searchedLocation
                 : locationDetected
                   ? "We found the representatives for your area."
-                : "Your location is used only to find the right constituencies."}
+                : "Use your location to find the representatives who serve your area."}
             </p>
           </div>
           <span className="privacy-note">Private by design</span>
@@ -267,7 +267,7 @@ export default function Home() {
               <div className="eyebrow">SEARCH BY ADDRESS</div>
               <h2 id="search-title">Search your location</h2>
             </div>
-            <span className="search-note">Address lookup coming soon</span>
+            <span className="search-note">Find a place or PIN code</span>
           </div>
           <form
             className="search-form"
@@ -286,7 +286,7 @@ export default function Home() {
                   setSearchQuery(event.target.value);
                   if (searchError) setSearchError("");
                 }}
-                placeholder="Enter address, locality or PIN code"
+                placeholder="Search an address, locality, landmark or PIN code"
                 autoComplete="street-address"
                 disabled={searchLoading}
               />
