@@ -300,6 +300,19 @@ export default function Home() {
               {searchLoading ? "Searching..." : "Search"}
             </button>
           </form>
+          <p className="search-attribution">
+            Search powered by{" "}
+            <a
+              href="https://www.openstreetmap.org/copyright"
+              target="_blank"
+              rel="noreferrer"
+            >
+              OpenStreetMap contributors
+            </a>{" "}/{" "}
+            <a href="https://nominatim.org/" target="_blank" rel="noreferrer">
+              Nominatim
+            </a>
+          </p>
           {searchError && <p className="search-message" role="status">{searchError}</p>}
         </section>
 

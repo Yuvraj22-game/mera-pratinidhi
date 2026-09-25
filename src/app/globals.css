@@ -68,6 +68,9 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 3px solid 
 .search-button { flex: 0 0 auto; min-width: 92px; min-height: 48px; padding: 0 15px; border: 1px solid var(--blue); border-radius: 12px; background: var(--white); color: var(--blue-dark); font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
 .search-button:hover { background: var(--cyan-wash); }
 .search-button:disabled { cursor: wait; opacity: .65; }
+.search-attribution { margin: 10px 2px 0; color: #8aa0ae; font-size: 11px; line-height: 1.4; }
+.search-attribution a { color: var(--ink-muted); text-decoration: underline; text-decoration-color: #b9cbd3; text-underline-offset: 2px; }
+.search-attribution a:hover, .search-attribution a:focus-visible { color: var(--blue-dark); }
 .search-message { margin: 12px 0 0; color: #8a5d21; font-size: 13px; line-height: 1.45; }
 .unsupported-panel, .error-message { margin-top: 14px; padding: 17px 18px; border-radius: 15px; font-size: 13px; line-height: 1.45; }
 .unsupported-panel { display: grid; gap: 3px; background: #fff9eb; border: 1px solid #f3dfae; color: #785c20; }
