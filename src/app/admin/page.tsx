@@ -37,6 +37,7 @@ type ProfileDetails = Representative & {
 
 type Filter = "all" | "Councillor" | "MLA" | "MP";
 type MissingFilter = "none" | "phone" | "email";
+type VerificationFilter = "all" | "phone" | "email" | "website" | "never";
 
 type SourceMap = Record<string, Source>;
 
@@ -47,6 +48,8 @@ const emptyStats = {
   mps: 0,
   missingPhone: 0,
   missingEmail: 0,
+  missingWebsite: 0,
+  neverVerified: 0,
 };
 
 async function isAdmin(userId: string) {
@@ -66,8 +69,10 @@ export default function AdminDashboardPage() {
   const [search, setSearch] = useState("");
   const [typeFilter, setTypeFilter] = useState<Filter>("all");
   const [missingFilter, setMissingFilter] = useState<MissingFilter>("none");
+  const [verificationFilter, setVerificationFilter] = useState<VerificationFilter>("all");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [verifying, setVerifying] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [accessDenied, setAccessDenied] = useState(false);
@@ -124,8 +129,10 @@ export default function AdminDashboardPage() {
     if (representative.representative_type === "Councillor") summary.councillors += 1;
     if (representative.representative_type === "MLA") summary.mlas += 1;
     if (representative.representative_type === "MP") summary.mps += 1;
-    if (!representative.phone) summary.missingPhone += 1;
-    if (!representative.email) summary.missingEmail += 1;
+    if (isMissing(representative.phone)) summary.missingPhone += 1;
+    if (isMissing(representative.email)) summary.missingEmail += 1;
+    if (isMissing(representative.official_website)) summary.missingWebsite += 1;
+    if (!representative.last_verified_at) summary.neverVerified += 1;
     return summary;
   }, { ...emptyStats }), [representatives]);
 
@@ -137,15 +144,35 @@ export default function AdminDashboardPage() {
         .some((value) => value!.toLowerCase().includes(normalizedSearch));
       const matchesType = typeFilter === "all" || representative.representative_type === typeFilter;
       const matchesMissing = missingFilter === "none"
-        || (missingFilter === "phone" && !representative.phone)
-        || (missingFilter === "email" && !representative.email);
+        || (missingFilter === "phone" && isMissing(representative.phone))
+        || (missingFilter === "email" && isMissing(representative.email));
       return matchesSearch && matchesType && matchesMissing;
     });
   }, [representatives, search, typeFilter, missingFilter]);
 
-  const needsAttention = useMemo(() => representatives.filter((representative) => {
-    return !representative.phone || !representative.email || !representative.official_website;
-  }), [representatives]);
+  const verificationQueue = useMemo(() => {
+    const queue = representatives.filter((representative) => {
+      const hasMissingField = missingFields(representative).length > 0;
+      if (verificationFilter === "all") return hasMissingField;
+      if (verificationFilter === "phone") return isMissing(representative.phone);
+      if (verificationFilter === "email") return isMissing(representative.email);
+      if (verificationFilter === "website") return isMissing(representative.official_website);
+      return !representative.last_verified_at;
+    });
+
+    return queue.sort((first, second) => {
+      const firstMissing = missingFields(first).length > 0 ? 0 : 1;
+      const secondMissing = missingFields(second).length > 0 ? 0 : 1;
+      if (firstMissing !== secondMissing) return firstMissing - secondMissing;
+      if (!first.last_verified_at && second.last_verified_at) return -1;
+      if (first.last_verified_at && !second.last_verified_at) return 1;
+      if (first.last_verified_at && second.last_verified_at) {
+        const dateOrder = new Date(first.last_verified_at).getTime() - new Date(second.last_verified_at).getTime();
+        if (dateOrder !== 0) return dateOrder;
+      }
+      return first.name.localeCompare(second.name);
+    });
+  }, [representatives, verificationFilter]);
 
   async function openRepresentative(representative: Representative) {
     setError("");
@@ -195,6 +222,29 @@ export default function AdminDashboardPage() {
     setSaving(false);
   }
 
+  async function markAsVerified() {
+    if (!selected || saving || verifying) return;
+    setVerifying(true);
+    setError("");
+    setMessage("");
+    const verifiedAt = new Date().toISOString();
+    const { data, error: updateError } = await supabase
+      .from("representatives")
+      .update({ last_verified_at: verifiedAt })
+      .eq("id", selected.id)
+      .select("id, last_verified_at")
+      .single();
+
+    if (updateError || !data) {
+      setError("We couldn't mark this representative as verified. Please try again.");
+    } else {
+      setRepresentatives((current) => current.map((item) => item.id === selected.id ? { ...item, last_verified_at: data.last_verified_at } : item));
+      setSelected((current) => current ? { ...current, last_verified_at: data.last_verified_at } : current);
+      setMessage("Representative marked as verified.");
+    }
+    setVerifying(false);
+  }
+
   async function logout() {
     await supabase.auth.signOut();
     router.replace("/admin/login");
@@ -220,16 +270,21 @@ export default function AdminDashboardPage() {
           <Stat label="MPs" value={stats.mps} />
           <Stat label="Missing phone" value={stats.missingPhone} />
           <Stat label="Missing email" value={stats.missingEmail} />
+          <Stat label="Missing website" value={stats.missingWebsite} />
+          <Stat label="Never verified" value={stats.neverVerified} />
         </section>
 
         <section className="admin-section">
           <div className="admin-section-heading"><div><div className="admin-kicker">DATA HEALTH</div><h2>Verification overview</h2></div></div>
-          <div className="health-grid"><Health label="Councillors with phone" value={stats.councillors - representatives.filter((item) => item.representative_type === "Councillor" && !item.phone).length} /><Health label="Councillors without phone" value={representatives.filter((item) => item.representative_type === "Councillor" && !item.phone).length} /><Health label="Representatives without email" value={stats.missingEmail} /><Health label="Without official website" value={representatives.filter((item) => !item.official_website).length} /></div>
+          <div className="health-grid"><Health label="Councillors with phone" value={stats.councillors - representatives.filter((item) => item.representative_type === "Councillor" && isMissing(item.phone)).length} /><Health label="Councillors without phone" value={representatives.filter((item) => item.representative_type === "Councillor" && isMissing(item.phone)).length} /><Health label="Representatives without email" value={stats.missingEmail} /><Health label="Without official website" value={stats.missingWebsite} /></div>
         </section>
 
         <section className="admin-section">
-          <div className="admin-section-heading"><div><div className="admin-kicker">FOLLOW UP</div><h2>Needs attention</h2></div><span className="admin-count">{needsAttention.length} records</span></div>
-          {needsAttention.length ? <div className="attention-list">{needsAttention.map((representative) => <button className="attention-row" key={representative.id} onClick={() => openRepresentative(representative)}><span><strong>{representative.name}</strong><small>{representative.representative_type} · {representative.party || "Party not available"}</small></span><span className="attention-fields">{missingFields(representative).join(" · ")}</span><small>{formatDate(representative.last_verified_at)}</small></button>)}</div> : <div className="admin-empty">All tracked contact fields are complete.</div>}
+          <div className="admin-section-heading"><div><div className="admin-kicker">FOLLOW UP</div><h2>Needs attention</h2></div><span className="admin-count">{verificationQueue.length} records</span></div>
+          <div className="verification-filters" aria-label="Verification queue filters">
+            {(["all", "phone", "email", "website", "never"] as VerificationFilter[]).map((filter) => <button key={filter} className={verificationFilter === filter ? "is-active" : ""} onClick={() => setVerificationFilter(filter)}>{verificationFilterLabel(filter)}</button>)}
+          </div>
+          {verificationQueue.length ? <div className="attention-list">{verificationQueue.map((representative) => <button className="attention-row" key={representative.id} onClick={() => openRepresentative(representative)}><span><strong>{representative.name}</strong><small>{representative.representative_type} · {representative.party || "Party not available"}</small></span><span className="attention-fields">{missingFields(representative).join(" · ") || "Never verified"}</span><small>{formatDate(representative.last_verified_at)}</small></button>)}</div> : <div className="admin-empty">No representatives match this verification filter.</div>}
         </section>
 
         <section className="admin-section">
@@ -241,13 +296,13 @@ export default function AdminDashboardPage() {
           </div>
           <div className="admin-table-wrap">
             <table className="admin-table"><thead><tr><th>Name</th><th>Type</th><th>Party</th><th>Phone</th><th>Email</th><th>Last verified</th></tr></thead><tbody>
-              {filteredRepresentatives.map((representative) => <tr key={representative.id} onClick={() => openRepresentative(representative)} tabIndex={0} onKeyDown={(event) => { if (event.key === "Enter") openRepresentative(representative); }}><td><button className="admin-row-link" onClick={() => openRepresentative(representative)}>{representative.name}</button></td><td>{representative.representative_type}</td><td>{representative.party || "Not available"}</td><td>{representative.phone || "Not available"}</td><td>{representative.email || "Not available"}</td><td>{representative.last_verified_at ? new Date(representative.last_verified_at).toLocaleDateString("en-IN") : "Not verified"}</td></tr>)}
+              {filteredRepresentatives.map((representative) => <tr key={representative.id} onClick={() => openRepresentative(representative)} tabIndex={0} onKeyDown={(event) => { if (event.key === "Enter") openRepresentative(representative); }}><td><button className="admin-row-link" onClick={() => openRepresentative(representative)}>{representative.name}</button></td><td>{representative.representative_type}</td><td>{displayValue(representative.party)}</td><td>{displayValue(representative.phone)}</td><td>{displayValue(representative.email)}</td><td>{formatDate(representative.last_verified_at)}</td></tr>)}
             </tbody></table>
             {!filteredRepresentatives.length && <div className="admin-empty">No representatives match these filters.</div>}
           </div>
         </section>
 
-        {selected && <EditPanel representative={selected} sources={sources} saving={saving} onSave={saveRepresentative} onClose={() => setSelected(null)} />}
+        {selected && <EditPanel representative={selected} sources={sources} saving={saving} verifying={verifying} onSave={saveRepresentative} onVerify={markAsVerified} onClose={() => setSelected(null)} />}
       </div>
     </main>
   );
@@ -256,22 +311,25 @@ export default function AdminDashboardPage() {
 function Stat({ label, value }: { label: string; value: number }) { return <div className="admin-stat"><span>{label}</span><strong>{value}</strong></div>; }
 function Health({ label, value }: { label: string; value: number }) { return <div><span>{label}</span><strong>{value}</strong></div>; }
 
-function EditPanel({ representative, sources, saving, onSave, onClose }: { representative: ProfileDetails; sources: SourceMap; saving: boolean; onSave: (event: FormEvent<HTMLFormElement>) => void; onClose: () => void; }) {
+function EditPanel({ representative, sources, saving, verifying, onSave, onVerify, onClose }: { representative: ProfileDetails; sources: SourceMap; saving: boolean; verifying: boolean; onSave: (event: FormEvent<HTMLFormElement>) => void; onVerify: () => void; onClose: () => void; }) {
   return <div className="admin-edit-overlay" role="dialog" aria-modal="true" aria-labelledby="edit-title"><div className="admin-edit-panel"><div className="admin-edit-header"><div><div className="admin-kicker">EDIT RECORD</div><h2 id="edit-title">{representative.name}</h2></div><button className="admin-close" onClick={onClose} aria-label="Close edit view">×</button></div><form className="admin-edit-form" onSubmit={onSave}>
     <AdminGroup label="IDENTITY"><div className="admin-readonly-grid"><ReadOnly label="ID" value={representative.id} /><ReadOnly label="Name" value={representative.name} /><ReadOnly label="Type" value={representative.representative_type} /><ReadOnly label="Party" value={representative.party} /></div></AdminGroup>
     <AdminGroup label="CONTACT"><div className="admin-edit-grid"><AdminInput label="Phone" name="phone" defaultValue={representative.phone} type="tel" /><AdminInput label="Email" name="email" defaultValue={representative.email} type="email" /></div></AdminGroup>
     <AdminGroup label="PUBLIC PROFILE"><div className="admin-edit-grid"><AdminInput label="Photo URL" name="photo_url" defaultValue={representative.photo_url} type="url" /><AdminInput label="Official website" name="official_website" defaultValue={representative.official_website} type="url" /></div></AdminGroup>
     <AdminGroup label="DATA PROVENANCE"><div className="admin-readonly-grid"><SourceInfo label="Identity source" sourceId={representative.source_id} sources={sources} /><SourceInfo label="Contact source" sourceId={representative.contact_source_id} sources={sources} /><ReadOnly label="Last verified" value={formatDateTime(representative.last_verified_at)} /></div></AdminGroup>
     <div className="admin-context"><div className="admin-kicker">CONSTITUENCY CONTEXT</div><p>{formatContext(representative)}</p></div>
-    <div className="admin-edit-actions"><button type="button" className="admin-secondary-button" onClick={onClose}>Cancel</button><button type="submit" className="admin-primary-button" disabled={saving}>{saving ? "Saving..." : "Save changes"}</button></div>
+    <div className="admin-edit-actions"><button type="button" className="admin-secondary-button" onClick={onClose}>Cancel</button><button type="button" className="admin-verify-button" onClick={onVerify} disabled={saving || verifying}>{verifying ? "Verifying..." : "Mark as verified"}</button><button type="submit" className="admin-primary-button" disabled={saving || verifying}>{saving ? "Saving..." : "Save changes"}</button></div>
   </form></div></div>;
 }
 
-function ReadOnly({ label, value }: { label: string; value: string | null | undefined }) { return <div><span>{label}</span><strong>{value || "Not available"}</strong></div>; }
+function ReadOnly({ label, value }: { label: string; value: string | null | undefined }) { return <div><span>{label}</span><strong>{displayValue(value)}</strong></div>; }
 function AdminInput({ label, name, defaultValue, type }: { label: string; name: string; defaultValue: string | null; type: string }) { return <div className="admin-field"><label htmlFor={`edit-${name}`}>{label}</label><input id={`edit-${name}`} name={name} type={type} defaultValue={defaultValue || ""} /></div>; }
 function AdminGroup({ label, children }: { label: string; children: React.ReactNode }) { return <section className="admin-edit-group"><div className="admin-kicker">{label}</div>{children}</section>; }
-function SourceInfo({ label, sourceId, sources }: { label: string; sourceId: string | null; sources: SourceMap }) { const source = sourceId ? sources[sourceId] : null; return <div className="source-info"><span>{label}</span>{source ? <><strong>{source.name || "Unnamed source"}</strong>{source.source_type && <small>{source.source_type}</small>}{source.url && <a href={source.url} target="_blank" rel="noopener noreferrer">Open source ↗</a>}{source.notes && <small>{source.notes}</small>}</> : <strong>Not specified</strong>}</div>; }
-function missingFields(representative: Representative) { return [!representative.phone && "Phone", !representative.email && "Email", !representative.official_website && "Website"].filter(Boolean) as string[]; }
+function SourceInfo({ label, sourceId, sources }: { label: string; sourceId: string | null; sources: SourceMap }) { const source = sourceId ? sources[sourceId] : null; return <div className="source-info"><span>{label}</span>{source ? <><strong>{displayValue(source.name, "Unnamed source")}</strong>{!isMissing(source.source_type) && <small>{source.source_type}</small>}{!isMissing(source.url) && <a href={source.url!} target="_blank" rel="noopener noreferrer">Open source ↗</a>}{!isMissing(source.notes) && <small>{source.notes}</small>}</> : <strong>Not specified</strong>}</div>; }
+function isMissing(value: string | null) { const normalized = value?.trim().toLowerCase(); return !normalized || normalized === "null"; }
+function displayValue(value: string | null | undefined, fallback = "Not available") { return isMissing(value ?? null) ? fallback : value!.trim(); }
+function missingFields(representative: Representative) { return [isMissing(representative.phone) && "Phone", isMissing(representative.email) && "Email", isMissing(representative.official_website) && "Website"].filter(Boolean) as string[]; }
+function verificationFilterLabel(filter: VerificationFilter) { return { all: "All", phone: "Missing phone", email: "Missing email", website: "Missing website", never: "Never verified" }[filter]; }
 function formatDate(value: string | null) { return value ? new Date(value).toLocaleDateString("en-IN") : "Not verified"; }
 function formatDateTime(value: string | null) { return value ? new Date(value).toLocaleString("en-IN") : "Not verified"; }
 function formatContext(representative: ProfileDetails) {
