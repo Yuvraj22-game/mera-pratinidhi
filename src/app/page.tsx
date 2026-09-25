@@ -394,7 +394,10 @@ export default function Home() {
             )}
           </section>
         )}
-        <footer className="site-footer">Information for public use · Mera Pratinidhi</footer>
+        <footer className="site-footer">
+          <span>Information for public use · Mera Pratinidhi</span>
+          <span className="public-footer-links"><Link href="/privacy">Privacy</Link><Link href="/terms">Terms</Link></span>
+        </footer>
       </div>
     </main>
   );

@@ -101,6 +101,21 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 3px solid 
 .zone-context a { display: inline-block; margin-top: 12px; color: var(--blue-dark); font-size: 12px; font-weight: 700; text-decoration: none; }
 .zone-context a:hover, .zone-context a:focus-visible { text-decoration: underline; }
 .site-footer { margin-top: 58px; color: #8aa0ae; font-size: 12px; text-align: center; }
+.public-footer-links, .legal-footer-links { display: inline-flex; gap: 14px; margin-left: 14px; }
+.public-footer-links a, .legal-footer-links a { color: var(--blue-dark); text-decoration: none; }
+.public-footer-links a:hover, .public-footer-links a:focus-visible, .legal-footer-links a:hover, .legal-footer-links a:focus-visible { text-decoration: underline; }
+.legal-page { max-width: 760px; padding-bottom: 24px; }
+.legal-page > h1 { max-width: 700px; margin: 12px 0 14px; font-size: clamp(38px, 7vw, 58px); line-height: 1; letter-spacing: -.06em; }
+.legal-intro { max-width: 650px; margin: 0 0 42px; color: var(--ink-muted); font-size: 17px; line-height: 1.6; }
+.legal-sections { display: grid; gap: 30px; }
+.legal-section { padding-top: 26px; border-top: 1px solid var(--line); }
+.legal-section h2 { margin: 0 0 10px; font-size: 22px; letter-spacing: -.04em; }
+.legal-section p { max-width: 680px; margin: 0 0 12px; color: var(--ink-muted); font-size: 15px; line-height: 1.7; }
+.legal-section p:last-child { margin-bottom: 0; }
+.legal-section a { color: var(--blue-dark); text-decoration: underline; text-decoration-color: #b9cbd3; text-underline-offset: 2px; }
+.legal-section a:hover, .legal-section a:focus-visible { text-decoration-color: var(--blue-dark); }
+.legal-footer { margin-top: 50px; }
+.legal-updated { display: block; margin-top: 10px; color: #9aadb7; font-size: 11px; }
 .detail-page { max-width: 680px; }
 .back-link { display: inline-block; margin-bottom: 42px; color: var(--blue-dark); font-size: 13px; font-weight: 700; text-decoration: none; }
 .detail-hero { display: flex; align-items: center; gap: 18px; margin-bottom: 54px; }
@@ -146,6 +161,10 @@ button:focus-visible, a:focus-visible, input:focus-visible { outline: 3px solid 
   .search-note { display: block; margin-top: 7px; text-align: left; }
   .search-form { display: grid; }
   .search-button { width: 100%; }
+  .public-footer-links, .legal-footer-links { display: flex; justify-content: center; margin: 10px 0 0; }
+  .legal-intro { margin-bottom: 30px; font-size: 16px; }
+  .legal-sections { gap: 24px; }
+  .legal-section { padding-top: 22px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
