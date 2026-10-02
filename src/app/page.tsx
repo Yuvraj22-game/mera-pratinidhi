@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import RepresentativePhoto from "@/app/components/RepresentativePhoto";
+import CivicIcon from "@/app/components/CivicIcon";
 
 type RepresentativeData = {
   councillor_id: string | null;
@@ -227,7 +228,10 @@ export default function Home() {
       <div className="page-wrap">
         <header className="site-header">
           <Link href="/" className="brand-mark">Mera Pratinidhi</Link>
-          <span className="header-note">Civic information, made clear</span>
+          <nav className="public-nav" aria-label="Public navigation">
+            <a href="#how-it-works">How it works</a>
+            <Link href="/privacy">Privacy</Link>
+          </nav>
         </header>
 
         <section className="intro-panel" aria-labelledby="page-title">
@@ -237,7 +241,7 @@ export default function Home() {
         </section>
 
         <section className="location-panel" aria-labelledby="location-title">
-          <div className={`location-mark ${locationDetected ? "is-detected" : ""}`} aria-hidden="true">+</div>
+          <div className={`location-mark ${locationDetected ? "is-detected" : ""}`} aria-hidden="true"><CivicIcon name="location" size={21} /></div>
           <div className="location-copy">
             <h2 id="location-title">
               {locationDetected ? "Location detected" : "Start with your location"}
@@ -258,7 +262,7 @@ export default function Home() {
           disabled={loading}
           className="primary-button"
         >
-          <span className="button-icon" aria-hidden="true">+</span>
+          <CivicIcon name="location" size={19} />
           {loading ? "Finding your representatives..." : "Use my location"}
         </button>
 
@@ -302,6 +306,7 @@ export default function Home() {
               )}
             </div>
             <button type="submit" className="search-button" disabled={searchLoading}>
+              <CivicIcon name="search" size={17} />
               {searchLoading ? "Searching..." : "Search"}
             </button>
           </form>
@@ -402,6 +407,16 @@ export default function Home() {
             )}
           </section>
         )}
+        <section className="how-it-works" id="how-it-works" aria-labelledby="how-title">
+          <div className="eyebrow">HOW IT WORKS</div>
+          <h2 id="how-title">One place for your civic team.</h2>
+          <div className="steps-grid">
+            <div><span className="step-number">01</span><strong>Share a location</strong><p>Use your location or search an address, locality, landmark or PIN code.</p></div>
+            <div><span className="step-number">02</span><strong>See your civic hierarchy</strong><p>We connect your area to its ward, assembly and parliamentary constituencies.</p></div>
+            <div><span className="step-number">03</span><strong>Meet your representatives</strong><p>Review the public information available for your Councillor, MLA and MP.</p></div>
+          </div>
+        </section>
+
         <footer className="site-footer">
           <span>Information for public use · Mera Pratinidhi</span>
           <span className="public-footer-links"><Link href="/privacy">Privacy</Link><Link href="/terms">Terms</Link></span>
@@ -425,6 +440,7 @@ function RepresentativeCard({
   return (
     <article className="representative-card">
       <RepresentativePhoto name={name} photoUrl={photoUrl} className="representative-card-photo" />
+      <div className="card-context">YOUR {level} REPRESENTATIVE</div>
       <div className="card-topline">
         <span className="level-label">{level}</span>
         <span className="role-label">{role}</span>
@@ -432,7 +448,7 @@ function RepresentativeCard({
       <h3>{name}</h3>
       <p className="constituency">{constituency}</p>
       <span className="party-chip">{party}</span>
-      <Link href={detailsUrl} className="details-link">View profile <span aria-hidden="true">→</span></Link>
+      <Link href={detailsUrl} className="details-link">View profile <CivicIcon name="arrow" size={16} /></Link>
     </article>
   );
 }

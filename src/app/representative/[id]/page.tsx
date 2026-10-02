@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import RepresentativePhoto from "@/app/components/RepresentativePhoto";
+import CivicIcon from "@/app/components/CivicIcon";
 
 type Representative = {
   id: string;
@@ -109,12 +110,13 @@ export default async function RepresentativePage({
 
         <Link href="/" className="back-link">← Back to your representatives</Link>
 
-        <section className="detail-hero" aria-labelledby="representative-name">
+        <section className="detail-hero profile-hero" aria-labelledby="representative-name">
           <RepresentativePhoto name={representative.name} photoUrl={representative.photo_url} />
           <div className="detail-heading">
             <div className="eyebrow">{roleLabel}</div>
             <h1 id="representative-name">{representative.name}</h1>
             <p>{representative.party || "Party information not available"}</p>
+            <div className="profile-constituency">{formatProfileConstituency(representative)}</div>
           </div>
         </section>
 
@@ -167,13 +169,13 @@ export default async function RepresentativePage({
         <section className="detail-section" aria-labelledby="contact-title">
           <div className="section-heading">
             <div className="eyebrow">CONTACT</div>
-            <h2 id="contact-title">Connect with this office</h2>
+            <h2 id="contact-title">Connect with this representative</h2>
           </div>
           <div className="detail-grid">
             <div className="detail-card">
               <div className="detail-label">PHONE</div>
               {representative.phone ? (
-                <a className="detail-value detail-action" href={`tel:${representative.phone}`}>{representative.phone}</a>
+                <a className="detail-value detail-action detail-action-row" href={`tel:${representative.phone}`}><CivicIcon name="phone" size={17} />{representative.phone}</a>
               ) : (
                 <strong className="detail-value detail-unavailable">Phone not available</strong>
               )}
@@ -181,7 +183,7 @@ export default async function RepresentativePage({
             <div className="detail-card">
               <div className="detail-label">EMAIL</div>
               {representative.email ? (
-                <a className="detail-value detail-action" href={`mailto:${representative.email}`}>{representative.email}</a>
+                <a className="detail-value detail-action detail-action-row" href={`mailto:${representative.email}`}><CivicIcon name="email" size={17} />{representative.email}</a>
               ) : (
                 <strong className="detail-value detail-unavailable">Email not available</strong>
               )}
@@ -209,7 +211,8 @@ export default async function RepresentativePage({
                 {representative.office_phone && (
                   <div className="office-field">
                     <div className="detail-label">PHONE</div>
-                    <a className="detail-value detail-action" href={`tel:${representative.office_phone}`}>
+                    <a className="detail-value detail-action detail-action-row" href={`tel:${representative.office_phone}`}>
+                      <CivicIcon name="phone" size={17} />
                       {representative.office_phone}
                     </a>
                   </div>
@@ -218,7 +221,8 @@ export default async function RepresentativePage({
                 {representative.office_email && (
                   <div className="office-field">
                     <div className="detail-label">EMAIL</div>
-                    <a className="detail-value detail-action" href={`mailto:${representative.office_email}`}>
+                    <a className="detail-value detail-action detail-action-row" href={`mailto:${representative.office_email}`}>
+                      <CivicIcon name="email" size={17} />
                       {representative.office_email}
                     </a>
                   </div>
@@ -233,7 +237,7 @@ export default async function RepresentativePage({
                       target="_blank"
                       rel="noopener noreferrer"
                     >
-                      Visit office website <span aria-hidden="true">↗</span>
+                      <CivicIcon name="external" size={17} /> Visit office website
                     </a>
                   </div>
                 )}
@@ -263,12 +267,22 @@ export default async function RepresentativePage({
           </div>
         </section>
 
-        <div className="verification-note">
-          <span className="verification-mark" aria-hidden="true">✓</span>
-          <span>{verifiedDate ? `Last verified ${verifiedDate}` : "Verification date not available"}</span>
-        </div>
+        <section className="verification-note verification-card" aria-label="Verification information">
+          <span className="verification-mark"><CivicIcon name="check" size={14} /></span>
+          <span><strong>Verified public information</strong><small>{verifiedDate ? `Last verified ${verifiedDate}` : "Verification date not available"}</small></span>
+        </section>
         <p className="site-footer">Representative information from verified Mera Pratinidhi records.</p>
       </div>
     </main>
   );
+}
+
+function formatProfileConstituency(representative: Representative) {
+  if (representative.representative_type === "Councillor") {
+    return formatConstituency("Ward", representative.ward_number, representative.ward_name);
+  }
+  if (representative.representative_type === "MLA") {
+    return formatConstituency("AC", representative.assembly_number, representative.assembly_name);
+  }
+  return formatConstituency("PC", representative.parliamentary_number, representative.parliamentary_name);
 }
